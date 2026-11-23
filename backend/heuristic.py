@@ -1,2 +1,3 @@
+import random
 def get_heuristic_value(node):
-    pass
+    return random.randint(-10, 10)
