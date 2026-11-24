@@ -1,0 +1,77 @@
+import random
+def get_heuristic_value(node):
+    windows = get_all_windows(node.board)
+    player1_score = 0
+    player2_score = 0
+    point_base = 10 ;
+    list_of_numbers_1 =[ 0,0,0,0]
+    list_of_numbers_2 = [0,0,0,0]
+    for window in windows:
+        count_player1 = window.count(1)
+        count_player2 = window.count(2)
+        if count_player1 == 0 :
+            if count_player2 == 4:
+                player2_score -= point_base ** 3
+            elif count_player2 == 3 :
+                player2_score -= point_base ** 2
+            elif count_player2 == 2 :
+                player2_score -= point_base ** 1
+            elif count_player2 == 1:
+                player2_score -= point_base ** 0
+        if count_player2 == 0 :
+            if count_player1 == 4:
+                player1_score += point_base ** 3
+            elif count_player1 == 3 :
+                player1_score += point_base ** 2
+            elif count_player1 == 2 :
+                player1_score += point_base ** 1
+            elif count_player1 == 1:
+                player1_score += point_base ** 0
+    return player1_score  + player2_score 
+def get_all_windows(board):
+    rows = len(board)
+    cols = len(board[0])
+    windows = []
+
+    for r in range(rows):
+        for c in range(cols - 3):
+            windows.append([board[r][c + i] for i in range(4)])
+
+    for r in range(rows - 3):
+        for c in range(cols):
+            windows.append([board[r + i][c] for i in range(4)])
+
+    for r in range(rows - 3):
+        for c in range(cols - 3):
+            windows.append([board[r + i][c + i] for i in range(4)])
+
+    for r in range(3, rows):
+        for c in range(cols - 3):
+            windows.append([board[r - i][c + i] for i in range(4)])
+
+    return windows
+if __name__ == "__main__":
+    board = [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 2, 1, 2, 1, 0],
+        [0, 2, 1, 2, 1, 2, 0],
+        [0, 1, 2, 1, 2, 1, 0],
+        [0, 2, 1, 2, 1, 2, 0],
+        [0, 1, 2, 1, 2, 1, 0]
+    ]
+
+    windows = get_all_windows(board)
+    i = 0
+    for window in windows:
+        if i < 4 * 6:
+            print(f" h Window {i}: ", end="")
+        elif i < 4 * 6 + 3 * 7:
+            print(f" v Window {i}: ", end="")
+        elif i < 4 * 6 + 3 * 7 + 3 * 4:
+            print(f" d Window {i}: ", end="")
+        else:
+            print(f" ad Window {i}: ", end="")
+        i += 1
+        print(window)
+    heuristic_value = get_heuristic_value(node=type('Node',(), {'board': board})())
+    print("Heuristic value:", heuristic_value)
