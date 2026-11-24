@@ -39,3 +39,6 @@ export async function mockAIMove(board: Board, _k: number): Promise<AIMoveRespon
     time_ms: performance.now() - start,
   };
 }
+
+//[a, b, c, d] -> [e, f]
+//[b, c, d, g, h] -> [e, f, a]

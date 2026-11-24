@@ -4,8 +4,8 @@
 //   board[row][col], row 0 is the TOP row, row (rows-1) is the BOTTOM row.
 //   0 = empty, 1 = human, 2 = AI (computer)
 
-export const HUMAN = 1 as const;
-export const AI = 2 as const;
+export const HUMAN = 2 as const;
+export const AI = 1 as const;
 
 export type Player = typeof HUMAN | typeof AI;
 export type Cell = 0 | Player;

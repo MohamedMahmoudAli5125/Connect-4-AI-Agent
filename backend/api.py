@@ -11,7 +11,7 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200"],
+    allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -20,8 +20,7 @@ app.add_middleware(
 
 class SolveRequest(BaseModel):
     board: list[list[int]]  # 6x7 grid (0: empty, 1: AI, 2: Human)
-    k: int = 4              
-    player: int = 1         # 1 = AI
+    k: int = 4            
 
 
 def calculate_scores(board: list[list[int]]) -> dict:
@@ -35,7 +34,7 @@ def solve(request: SolveRequest):
     if request.k < 1:
         raise HTTPException(status_code=400, detail="Depth k must be at least 1")
 
-    root_node = Node(request.board, request.player)
+    root_node = Node(request.board, 1)
 
     if root_node.is_terminal():
         return {
@@ -48,16 +47,14 @@ def solve(request: SolveRequest):
         }
 
     start_time = time.perf_counter()
-    best_move = alpha_beta_search(root_node, request.k, float("-inf"), float("inf"))
+    best_move, tree = alpha_beta_search(root_node, request.k, float("-inf"), float("inf"))
     time_taken = round(time.perf_counter() - start_time, 4)
 
     next_node = root_node.make_move(best_move)
 
     return {
-        "move": best_move,
-        "board": next_node.board,
-        "scores": calculate_scores(next_node.board),
-        "heuristic_value": get_heuristic_value(next_node),
-        "is_terminal": next_node.is_terminal(),
-        "time_taken": time_taken,
+        "column": best_move,
+        "tree": tree.to_dict(),
+        "nodes_expanded": tree.count(),
+        "time_ms": time_taken,
     }

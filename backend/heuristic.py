@@ -4,8 +4,6 @@ def get_heuristic_value(node):
     player1_score = 0
     player2_score = 0
     point_base = 10 ;
-    list_of_numbers_1 =[ 0,0,0,0]
-    list_of_numbers_2 = [0,0,0,0]
     for window in windows:
         count_player1 = window.count(1)
         count_player2 = window.count(2)
@@ -75,3 +73,7 @@ if __name__ == "__main__":
         print(window)
     heuristic_value = get_heuristic_value(node=type('Node',(), {'board': board})())
     print("Heuristic value:", heuristic_value)
+    
+    #Enhancing Heuristic Ideas:
+    # 1. increase the values of the middle column
+    # 2. increase the values of human slightly when connecting 3 disks to make sure that the AI perevents the human from winning
