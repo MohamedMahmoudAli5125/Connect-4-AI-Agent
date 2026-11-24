@@ -1,9 +1,17 @@
 import random
 def get_heuristic_value(node):
     windows = get_all_windows(node.board)
-    player1_score = 0
-    player2_score = 0
-    point_base = 10 ;
+    player1_score = 0 #AI score ( 2nd move)
+    player2_score = 0 #human score ( 1st move)
+    point_base = 10 
+    center_col = [row[3] for row in node.board]
+    player1_score += center_col.count(1) * 5
+    player2_score -= center_col.count(2) * 5 
+    for i in range(6):
+        if i % 2 ==0: # even rows add for AI 
+            player1_score += node.board[i].count(1) * 5
+        else: # odd rows add for human
+            player2_score -= node.board[i].count(2) * 5
     for window in windows:
         count_player1 = window.count(1)
         count_player2 = window.count(2)
