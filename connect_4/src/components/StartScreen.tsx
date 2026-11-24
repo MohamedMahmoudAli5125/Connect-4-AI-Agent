@@ -13,6 +13,7 @@ function level(k: number) {
 }
 
 export function StartScreen({ onStart }: Props) {
+  const TICKS = [1, 7, 14, 21, 28, 35, 42];
   const [k, setK] = useState(4);
   const lv = level(k);
 
@@ -41,16 +42,17 @@ export function StartScreen({ onStart }: Props) {
           id="k"
           type="range"
           min={1}
-          max={8}
+          max={42}
           step={1}
           value={k}
           onChange={(e) => setK(Number(e.target.value))}
         />
-        <div className="k-ticks" aria-hidden="true">
-          {Array.from({ length: 8 }, (_, i) => (
-            <span key={i}>{i + 1}</span>
-          ))}
-        </div>
+        
+<div className="k-ticks" aria-hidden="true">
+  {TICKS.map((tick) => (
+    <span key={tick}>{tick}</span>
+  ))}
+</div>
         <div className="k-level">
           <strong>{lv.name}</strong>
           <span>{lv.text}</span>

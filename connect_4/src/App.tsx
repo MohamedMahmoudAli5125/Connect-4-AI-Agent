@@ -12,8 +12,15 @@ import { TreeViewer } from './components/TreeViewer';
 const ROWS = 6;
 const COLS = 7;
 
-const fmtTime = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`);
-
+function fmtTime(ms: number): string {
+  if (ms < 1) {
+    return `${ms.toFixed(2)} ms`;
+  }
+  if (ms < 1000) {
+    return `${Math.round(ms)} ms`;
+  }
+  return `${(ms / 1000).toFixed(2)} s`;
+}
 export default function App() {
   const [config, setConfig] = useState<GameConfig | null>(null);
   const [board, setBoard] = useState<BoardType>([]);
@@ -55,6 +62,7 @@ export default function App() {
       setLastMove({ row: placed.row, col: res.column });
       const aiStats = { nodes: res.nodes_expanded, timeMs: res.time_ms, column: res.column };
       setStats(aiStats);
+      console.log('AI stats:', aiStats);
       const aiTree = res.tree;
       if (aiTree) setHistory((h) => [...h, { turn: h.length + 1, humanColumn, tree: aiTree, stats: aiStats }]);
       setTurn(HUMAN);
