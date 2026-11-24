@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap');
+
+:root {
+  --bg: #0a0b1e;
+  --panel: rgba(255, 255, 255, 0.06);
+  --stroke: rgba(255, 255, 255, 0.12);
+  --text: #f4f5ff;
+  --muted: #9ea3c9;
+  --human: #ffc53d;
+  --human-2: #ff8a00;
+  --ai: #ff3d8b;
+  --ai-2: #8b3dff;
+  --board: #2a3be0;
+  --board-2: #141c8f;
+  color-scheme: dark;
+  font-family: 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
