@@ -48,6 +48,7 @@ export default function App() {
     setError(null);
     try {
       const res = await requestAIMove(current, k);
+      console.log('AI move response:', res);
       const placed = dropDisc(current, res.column, AI);
       if (!placed) throw new Error(`Backend returned an invalid column (${res.column})`);
       setBoard(placed.board);

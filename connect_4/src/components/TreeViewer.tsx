@@ -4,9 +4,10 @@ import type { TreeEntry, TreeNode } from '../types';
 import { stitchGame } from '../gameTree';
 
 /* ───────── layout ───────── */
-const X_GAP = 54; // horizontal distance between neighbouring leaves
-const Y_GAP = 96; // vertical distance between levels
+const X_GAP = 84; // horizontal distance between neighbouring leaves (wider: α/β label under each node)
+const Y_GAP = 120; // vertical distance between levels
 const R = 17; // node radius
+const LABEL_H = 18; // space under a node for the α/β label (edges start below it)
 
 interface Laid {
   node: TreeNode;
@@ -18,6 +19,8 @@ interface Laid {
   onPV: boolean;
   /** set when a turn's search starts at this node (whole-game view) */
   turnLabel: number | null;
+  /** number of children that exist but are collapsed (not drawn) */
+  hidden: number;
 }
 
 interface Layout {
@@ -27,11 +30,28 @@ interface Layout {
   edges: { normal: string; pruned: string; pv: string };
 }
 
-/** Classic tidy layout: leaves are spaced evenly, parents are centred over their children. */
+/** The AI's chosen line: follow the child whose value equals the parent's value. */
+function principalVariation(root: TreeNode): Set<string> {
+  const s = new Set<string>([root.id]);
+  let cur = root;
+  while (cur.children.length > 0) {
+    const next = cur.children.find((c) => !c.pruned && c.value === cur.value);
+    if (!next) break;
+    s.add(next.id);
+    cur = next;
+  }
+  return s;
+}
+
+/**
+ * Classic tidy layout: leaves are spaced evenly, parents are centred over their children.
+ * Only nodes for which isOpen() is true show their children; the others stay collapsed.
+ */
 function buildLayout(
   root: TreeNode,
-  highlight: Set<string> | null,
+  pathIds: Set<string>,
   turnRoots: Map<string, number> | null,
+  isOpen: (n: TreeNode) => boolean,
 ): Layout {
   const nodes: Laid[] = [];
   let leaf = 0;
@@ -44,32 +64,24 @@ function buildLayout(
       y: depth * Y_GAP,
       parent,
       children: [],
-      onPV: highlight ? highlight.has(n.id) : false,
+      onPV: pathIds.has(n.id),
       turnLabel: turnRoots?.get(n.id) ?? null,
+      hidden: 0,
     };
     nodes.push(l);
     maxDepth = Math.max(maxDepth, depth);
-    if (n.children.length === 0) {
+    const kids = isOpen(n) ? n.children : [];
+    if (kids.length === 0) {
+      l.hidden = n.children.length;
       l.x = leaf++ * X_GAP;
     } else {
-      l.children = n.children.map((c) => walk(c, depth + 1, l));
+      l.children = kids.map((c) => walk(c, depth + 1, l));
       l.x = (l.children[0].x + l.children[l.children.length - 1].x) / 2;
     }
     return l;
   }
   const top = walk(root, 0, null);
-
-  if (!highlight) {
-    // Single turn: follow the child whose value equals the parent's value (the AI's choice).
-    let cur = top;
-    cur.onPV = true;
-    while (cur.children.length > 0) {
-      const next = cur.children.find((c) => !c.node.pruned && c.node.value === cur.node.value);
-      if (!next) break;
-      next.onPV = true;
-      cur = next;
-    }
-  }
+  void top;
 
   // One <path> per edge category keeps thousands of edges cheap to render.
   let normal = '';
@@ -77,7 +89,7 @@ function buildLayout(
   let pv = '';
   for (const l of nodes) {
     if (!l.parent) continue;
-    const y0 = l.parent.y + R;
+    const y0 = l.parent.y + R + LABEL_H;
     const y1 = l.y - R;
     const m = (y0 + y1) / 2;
     const d = `M${l.parent.x} ${y0}C${l.parent.x} ${m} ${l.x} ${m} ${l.x} ${y1}`;
@@ -101,6 +113,7 @@ const fmt = (v: number | null) => {
   if (a >= 1000) return `${(v / 1000).toFixed(1)}k`;
   return String(Number(v.toFixed(1)));
 };
+const fmtAB = (v: number | null, inf: string) => (v === null ? inf : fmt(v));
 const LABEL = { max: 'MAX (AI)', min: 'MIN (You)', leaf: 'EVAL' } as const;
 
 /* ───────── nodes layer (memoised so panning doesn't re-render thousands of nodes) ───────── */
@@ -118,8 +131,10 @@ interface NodesProps {
   selectedId: string | null;
   showText: boolean;
   showLabels: boolean;
+  showAB: boolean;
   dragRef: RefObject<DragState>;
   onSelect: (l: Laid) => void;
+  onToggle: (l: Laid) => void;
 }
 
 const NodesLayer = memo(function NodesLayer({
@@ -127,8 +142,10 @@ const NodesLayer = memo(function NodesLayer({
   selectedId,
   showText,
   showLabels,
+  showAB,
   dragRef,
   onSelect,
+  onToggle,
 }: NodesProps) {
   return (
     <>
@@ -142,11 +159,32 @@ const NodesLayer = memo(function NodesLayer({
           onClick={() => {
             if (!dragRef.current.moved) onSelect(l);
           }}
+          onDoubleClick={() => onToggle(l)}
         >
           <circle r={R} />
           {showText && (
             <text className="tv-val" textAnchor="middle" dy="0.35em">
               {fmt(l.node.value)}
+            </text>
+          )}
+          {showAB && (
+            <text
+              className="tv-ab"
+              textAnchor="middle"
+              y={R + 13}
+              style={{ fontSize: 10, fill: 'currentColor', opacity: 0.75 }}
+            >
+              α {fmtAB(l.node.alpha, '−∞')} β {fmtAB(l.node.beta, '+∞')}
+            </text>
+          )}
+          {showAB && l.hidden > 0 && (
+            <text
+              className="tv-hidden"
+              textAnchor="middle"
+              y={R + 27}
+              style={{ fontSize: 10, fill: 'currentColor', opacity: 0.6 }}
+            >
+              ＋{l.hidden}
             </text>
           )}
           {l.turnLabel !== null && (
@@ -183,18 +221,26 @@ export function TreeViewer({ history, onClose }: Props) {
   const [mode, setMode] = useState<Mode>('game');
   const [selected, setSelected] = useState<Laid | null>(null);
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
+  // manual expand/collapse; default = only the chosen/played path is open
+  const [override, setOverride] = useState<Map<string, boolean>>(() => new Map());
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<DragState>({ down: false, moved: false, sx: 0, sy: 0, ox: 0, oy: 0 });
 
   const game = useMemo(() => stitchGame(history), [history]);
   const entry = mode === 'game' ? null : history[Math.min(mode, history.length - 1)];
+  const pv = useMemo(() => (entry ? principalVariation(entry.tree) : game.played), [entry, game]);
+  const isOpen = (n: TreeNode) => override.get(n.id) ?? pv.has(n.id);
   const lay = useMemo(
-    () =>
-      entry
-        ? buildLayout(entry.tree, null, null)
-        : buildLayout(game.tree, game.played, game.turnRoots),
-    [entry, game],
+    () => buildLayout(entry ? entry.tree : game.tree, pv, entry ? null : game.turnRoots, isOpen),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entry, game, pv, override],
   );
+
+  function toggle(l: Laid) {
+    if (l.node.children.length === 0) return;
+    const id = l.node.id;
+    setOverride((m) => new Map(m).set(id, !isOpen(l.node)));
+  }
   const totalExpanded = history.reduce((sum, h) => sum + h.stats.nodes, 0);
 
   function fitView() {
@@ -213,7 +259,8 @@ export function TreeViewer({ history, onClose }: Props) {
   // Fit the whole tree on screen whenever a different tree is shown.
   useEffect(() => {
     fitView();
-  }, [lay]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry, game]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,6 +309,7 @@ export function TreeViewer({ history, onClose }: Props) {
   function pickMode(m: Mode) {
     setMode(m);
     setSelected(null);
+    setOverride(new Map());
   }
 
   const path: string[] = [];
@@ -304,6 +352,9 @@ export function TreeViewer({ history, onClose }: Props) {
           <button type="button" className="btn small" onClick={() => zoomButton(1 / 1.3)} aria-label="Zoom out">
             −
           </button>
+          <button type="button" className="btn small" onClick={() => setOverride(new Map())}>
+            Path only
+          </button>
           <button type="button" className="btn small" onClick={fitView}>
             Fit all
           </button>
@@ -337,8 +388,10 @@ export function TreeViewer({ history, onClose }: Props) {
               selectedId={selected ? selected.node.id : null}
               showText={view.k > 0.3}
               showLabels={view.k > 0.6}
+              showAB={view.k > 0.5}
               dragRef={drag}
               onSelect={setSelected}
+              onToggle={toggle}
             />
           </g>
         </svg>
@@ -350,7 +403,7 @@ export function TreeViewer({ history, onClose }: Props) {
           <span><i className="lg cut" />Pruned</span>
           <span><i className="lg pvl" />{entry ? 'Chosen path' : 'Played moves'}</span>
         </div>
-        <div className="tv-help" aria-hidden="true">Scroll to zoom · drag to pan · click a node</div>
+        <div className="tv-help" aria-hidden="true">Scroll to zoom · drag to pan · click a node · double-click to expand / collapse</div>
       </div>
 
       <div className="tv-info">
@@ -359,13 +412,18 @@ export function TreeViewer({ history, onClose }: Props) {
             <strong>{LABEL[selected.node.type]}</strong>
             <span>{selected.node.column === null ? 'root' : `column ${selected.node.column + 1}`}</span>
             <span>value {selected.node.value === null ? '— (pruned)' : selected.node.value}</span>
-            {(selected.node.alpha !== null || selected.node.beta !== null) && (
-              <span>
-                α {selected.node.alpha ?? '−∞'} · β {selected.node.beta ?? '+∞'}
-              </span>
-            )}
+            <span>
+              α {selected.node.alpha ?? '−∞'} · β {selected.node.beta ?? '+∞'}
+            </span>
             <span>depth {Math.round(selected.y / Y_GAP)}</span>
             <span>path: root{path.length ? ` → ${path.join(' → ')}` : ''}</span>
+            {selected.node.children.length > 0 && (
+              <button type="button" className="btn small" onClick={() => toggle(selected)}>
+                {isOpen(selected.node)
+                  ? 'Collapse'
+                  : `Expand (${selected.node.children.length})`}
+              </button>
+            )}
           </>
         ) : (
           <span>Select a node to see its value, α/β and the moves that lead to it.</span>
