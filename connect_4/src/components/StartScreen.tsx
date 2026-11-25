@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import type { ChangeEvent, CSSProperties, KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 
 interface Props {
   onStart: (k: number) => void;
 }
 
 const K_MIN = 1;
-const K_MAX = 42;
-
-const clampK = (n: number) => Math.min(K_MAX, Math.max(K_MIN, n));
+const BOARD_CELLS = 42; 
+const SLIDER_MAX = BOARD_CELLS;
+const SLOW_K = 8;
+const TICKS = [1, 7, 14, 21, 28, 35, 42];
 
 function level(k: number) {
   if (k <= 2) return { name: 'Rookie', text: 'Looks a couple of moves ahead. Great for warming up.' };
@@ -17,41 +18,63 @@ function level(k: number) {
   return { name: 'Grandmaster', text: 'Very deep search. Moves may take a while to compute.' };
 }
 
+type Warning = { message: string; note?: string };
+type Check =
+  | { ok: true; value: number; warning?: Warning }
+  | { ok: false; message: string };
+
+function check(raw: string): Check {
+  const t = raw.trim();
+  if (t === '') return { ok: false, message: `Enter a number from ${K_MIN} to ${SLIDER_MAX}.` };
+  if (!/^-?\d+$/.test(t)) return { ok: false, message: 'Use a whole number, like 6.' };
+  const n = Number(t);
+  if (n < K_MIN) return { ok: false, message: `K must be at least ${K_MIN}.` };
+  if (n > SLOW_K) {
+    return {
+      ok: true,
+      value: n,
+      warning: {
+        message: 'Higher values may take too long.',
+        note:
+          n > BOARD_CELLS
+            ? `The board has only ${BOARD_CELLS} cells, so the search can't go deeper than that anyway.`
+            : undefined,
+      },
+    };
+  }
+  return { ok: true, value: n };
+}
+
 export function StartScreen({ onStart }: Props) {
-  const TICKS = [1, 7, 14, 21, 28, 35, 42];
+  const [text, setText] = useState('4'); 
+  const [lastK, setLastK] = useState(4);
+  const [focused, setFocused] = useState(false);
 
-  const [k, setK] = useState(4);
-  const [text, setText] = useState('4');
-  const lv = level(k);
+  const result = check(text);
+  const lv = level(lastK);
+  const sliderValue = Math.min(lastK, SLIDER_MAX);
+  const showError = !result.ok && !(focused && text.trim() === '');
 
-  function setBoth(n: number) {
-    setK(n);
+  function pick(n: number) {
     setText(String(n));
+    setLastK(n);
   }
 
-  function onText(e: ChangeEvent<HTMLInputElement>) {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
-    setText(digits);
-    if (digits === '') return;
-    const n = Number(digits);
-    if (n > K_MAX) setBoth(K_MAX); 
-    else if (n >= K_MIN) setK(n);
-  }
-
-  function commit() {
-    setText(String(k));
+  function onText(value: string) {
+    setText(value);
+    const c = check(value);
+    if (c.ok) setLastK(c.value);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setBoth(clampK(k + 1));
+      pick(Math.min(SLIDER_MAX, sliderValue + 1));
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setBoth(clampK(k - 1));
+      pick(Math.max(K_MIN, sliderValue - 1));
     } else if (e.key === 'Enter') {
       e.preventDefault(); 
-      commit();
     }
   }
 
@@ -76,27 +99,29 @@ export function StartScreen({ onStart }: Props) {
           <label htmlFor="k">Search depth (K)</label>
           <input
             id="k"
-            className="k-input"
+            className={`k-input${showError ? ' invalid' : ''}`}
             type="text"
             inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={2}
             autoComplete="off"
             value={text}
-            onChange={onText}
-            onBlur={commit}
-            onFocus={(e) => e.target.select()}
+            onChange={(e) => onText(e.target.value)}
+            onFocus={(e) => {
+              setFocused(true);
+              e.target.select();
+            }}
+            onBlur={() => setFocused(false)}
             onKeyDown={onKeyDown}
-            aria-describedby="k-range"
+            aria-invalid={showError}
+            aria-describedby={showError ? 'k-error' : undefined}
           />
         </div>
         <input
           type="range"
           min={K_MIN}
-          max={K_MAX}
+          max={SLIDER_MAX}
           step={1}
-          value={k}
-          onChange={(e) => setBoth(Number(e.target.value))}
+          value={sliderValue}
+          onChange={(e) => pick(Number(e.target.value))}
           aria-label="Search depth slider"
         />
 
@@ -105,16 +130,33 @@ export function StartScreen({ onStart }: Props) {
             <span key={tick}>{tick}</span>
           ))}
         </div>
-        <span id="k-range" className="sr-only">
-          Enter a number from {K_MIN} to {K_MAX}
-        </span>
-        <div className="k-level">
-          <strong>{lv.name}</strong>
-          <span>{lv.text}</span>
-        </div>
+
+        {showError && !result.ok ? (
+          <div id="k-error" className="k-error" role="alert">
+            {result.message}
+          </div>
+        ) : (
+          <>
+            <div className="k-level">
+              <strong>{lv.name}</strong>
+              <span>{lv.text}</span>
+            </div>
+            {result.ok && result.warning && (
+              <div className="k-warn" role="status">
+                {result.warning.message}
+                {result.warning.note && <span>{result.warning.note}</span>}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      <button type="button" className="btn primary big" onClick={() => onStart(clampK(k))}>
+      <button
+        type="button"
+        className="btn primary big"
+        disabled={!result.ok}
+        onClick={() => result.ok && onStart(result.value)}
+      >
         Start game
       </button>
       <p className="hint">You play first as the gold discs.</p>

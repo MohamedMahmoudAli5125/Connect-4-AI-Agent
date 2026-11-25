@@ -597,7 +597,7 @@ body {
   font-weight: 600;
 }
 .k-input {
-  width: 3.4em;
+  width: 4.5em;
   height: 34px;
   padding: 0 8px;
   border: 1.5px solid var(--ink);
@@ -612,6 +612,35 @@ body {
 .k-input:focus-visible {
   outline: 3px solid var(--board);
   outline-offset: 2px;
+}
+.k-input.invalid {
+  border-color: var(--ai);
+  background: #fbe9e6;
+}
+.k-error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ai-edge);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.k-error span,
+.k-warn span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.k-warn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .sr-only {
