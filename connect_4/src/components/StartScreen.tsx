@@ -1,9 +1,14 @@
 import { useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { ChangeEvent, CSSProperties, KeyboardEvent } from 'react';
 
 interface Props {
   onStart: (k: number) => void;
 }
+
+const K_MIN = 1;
+const K_MAX = 42;
+
+const clampK = (n: number) => Math.min(K_MAX, Math.max(K_MIN, n));
 
 function level(k: number) {
   if (k <= 2) return { name: 'Rookie', text: 'Looks a couple of moves ahead. Great for warming up.' };
@@ -14,8 +19,41 @@ function level(k: number) {
 
 export function StartScreen({ onStart }: Props) {
   const TICKS = [1, 7, 14, 21, 28, 35, 42];
+
   const [k, setK] = useState(4);
+  const [text, setText] = useState('4');
   const lv = level(k);
+
+  function setBoth(n: number) {
+    setK(n);
+    setText(String(n));
+  }
+
+  function onText(e: ChangeEvent<HTMLInputElement>) {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+    setText(digits);
+    if (digits === '') return;
+    const n = Number(digits);
+    if (n > K_MAX) setBoth(K_MAX); 
+    else if (n >= K_MIN) setK(n);
+  }
+
+  function commit() {
+    setText(String(k));
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setBoth(clampK(k + 1));
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setBoth(clampK(k - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault(); 
+      commit();
+    }
+  }
 
   return (
     <div className="start">
@@ -36,30 +74,47 @@ export function StartScreen({ onStart }: Props) {
       <div className="panel k-panel">
         <div className="k-head">
           <label htmlFor="k">Search depth (K)</label>
-          <span className="k-badge">{k}</span>
+          <input
+            id="k"
+            className="k-input"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={2}
+            autoComplete="off"
+            value={text}
+            onChange={onText}
+            onBlur={commit}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={onKeyDown}
+            aria-describedby="k-range"
+          />
         </div>
         <input
-          id="k"
           type="range"
-          min={1}
-          max={42}
+          min={K_MIN}
+          max={K_MAX}
           step={1}
           value={k}
-          onChange={(e) => setK(Number(e.target.value))}
+          onChange={(e) => setBoth(Number(e.target.value))}
+          aria-label="Search depth slider"
         />
-        
-<div className="k-ticks" aria-hidden="true">
-  {TICKS.map((tick) => (
-    <span key={tick}>{tick}</span>
-  ))}
-</div>
+
+        <div className="k-ticks" aria-hidden="true">
+          {TICKS.map((tick) => (
+            <span key={tick}>{tick}</span>
+          ))}
+        </div>
+        <span id="k-range" className="sr-only">
+          Enter a number from {K_MIN} to {K_MAX}
+        </span>
         <div className="k-level">
           <strong>{lv.name}</strong>
           <span>{lv.text}</span>
         </div>
       </div>
 
-      <button type="button" className="btn primary big" onClick={() => onStart(k)}>
+      <button type="button" className="btn primary big" onClick={() => onStart(clampK(k))}>
         Start game
       </button>
       <p className="hint">You play first as the gold discs.</p>

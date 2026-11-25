@@ -75,6 +75,7 @@ export default function App() {
 
   function handleHumanMove(col: number) {
     if (!config || busy || turn !== HUMAN || over || error) return;
+    console.log(`Human drops disc in column ${col}`);
     const placed = dropDisc(board, col, HUMAN);
     if (!placed) return;
     setBoard(placed.board);
